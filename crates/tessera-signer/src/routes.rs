@@ -16,7 +16,7 @@ use tessera_core::protocol::{
 };
 use tessera_core::stellar::{self, Network};
 use tessera_core::{Error, auth, signing};
-use tessera_policy::{AuthIntent, Intent, Policy};
+use tessera_policy::{AuthIntent, Policy};
 
 use crate::state::{Decision, DecisionLog, NonceError, Nonces, SpendLedger};
 
@@ -272,9 +272,9 @@ async fn round2(State(s): State<Arc<Signer>>, Json(req): Json<Round2Request>) ->
     let envelope = stellar::decode_envelope(&req.envelope)?;
     let now = (s.clock)();
 
-    let intent = Intent::from_envelope(&envelope);
-    let decision =
-        s.policy.evaluate(&intent, &s.share.account(), now, |asset, window| s.ledger.spent_within(asset, now, window));
+    let decision = s.policy.evaluate_envelope(&envelope, &s.share.account(), now, |asset, window| {
+        s.ledger.spent_within(asset, now, window)
+    });
     let (package, hash) = signing::signing_package(&s.network, &envelope, &req.commitments)?;
     let tx = hex::encode(hash);
     s.decide("transaction", &hash, &decision.violations);

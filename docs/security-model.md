@@ -50,6 +50,18 @@ root call, so an allowed call cannot carry a forbidden sub-invocation. Signing
 entries is off unless the policy has an `[auth]` section, and the entry must
 expire within `max_validity_ledgers` of the network's latest ledger.
 
+**SEP-10 challenges.** A v1 transaction with sequence number 0 can never be
+applied on chain, because every account's sequence starts above 0. Signers
+therefore judge it only as a SEP-10 login challenge, never as a payment:
+- It is refused unless the policy lists its server under `[[sep10]]`.
+- The server's signature must verify over the hash on the signer's own network.
+- It must name that server's home domain, be time-bounded and not yet expired.
+- It may contain only `manage_data`, and only its first operation may have the
+  group as source.
+
+Signing one grants a session at that server as the group, nothing more, so the
+allowlist is the control. It spends nothing and does not count toward limits.
+
 **Verified output.** The coordinator verifies the aggregate with Go's
 `crypto/ed25519` against the group key and its own hash of the transaction.
 For authorization entries it recomputes the payload hash and also checks that

@@ -54,8 +54,9 @@ pub fn check(policy_toml: &str, xdr: &str, account: &str, now: f64, latest_ledge
     }
     if let Ok(env) = TransactionEnvelope::from_xdr_base64(xdr, DECODE_LIMITS) {
         let intent = Intent::from_envelope(&env);
-        let decision = policy.evaluate(&intent, account, now, |_, _| 0);
-        return judged("transaction", describe_tx(&intent), &decision);
+        let decision = policy.evaluate_envelope(&env, account, now, |_, _| 0);
+        let kind = if Policy::is_sep10_challenge(&env) { "sep10" } else { "transaction" };
+        return judged(kind, describe_tx(&intent), &decision);
     }
     if let Ok(entry) = SorobanAuthorizationEntry::from_xdr_base64(xdr, DECODE_LIMITS) {
         let Some(intent) = AuthIntent::from_entry(&entry) else {

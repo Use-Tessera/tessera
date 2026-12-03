@@ -52,3 +52,16 @@ functions = ["transfer"]
 # entry must expire within this many ledgers (about 5 s each) of the latest.
 # [auth]
 # max_validity_ledgers = 120
+
+# Optional. Lets the group log in to SEP-10 servers (anchors, wallets, any
+# service using Stellar web authentication). A challenge has sequence number 0,
+# so it can never execute on chain; signing it only proves the group controls
+# the account, which the server then trusts for a session. Only servers listed
+# here are answered, and only with a challenge that names this home_domain, is
+# signed by its signing_key (the SIGNING_KEY in the domain's stellar.toml),
+# expires, contains nothing but manage_data, and lets no operation but the
+# first act for the group. web_auth_domain, if set, must match the challenge.
+# [[sep10]]
+# home_domain = "testanchor.stellar.org"
+# signing_key = "GCHLHDBOKG2JWMJQBTLSL5XG6NO7ESXI2TAQKZXCXWXB5WI2X6W233PR"
+# web_auth_domain = "testanchor.stellar.org"
