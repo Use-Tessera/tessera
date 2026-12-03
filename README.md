@@ -56,6 +56,24 @@ and the agent run with [`scripts/agent-demo.sh`](https://github.com/Use-Tessera/
 
 Testnet is reset every few months, after which these links stop resolving; the script reproduces the whole run on a fresh network.
 
+**Logging in with SEP-10.** On 2026-12-03 a fresh 2-of-3 group logged in to
+SDF's reference anchor, `testanchor.stellar.org`. The group fetched a real
+challenge, two signers checked it and signed it (nothing was submitted), and the
+anchor issued a session token for the group account
+(`GCJ4M2NQ…MJYO6`). The same challenge was refused by a signer whose policy
+doesn't list the anchor:
+
+```text
+==> a signer without [[sep10]] refuses it
+    REFUSED
+      - transaction has sequence number 0, so it can only be a SEP-10 challenge, and this policy does not allow signing them (add a [[sep10]] section)
+==> the group signs it (2 of 3 signers; nothing is submitted)
+==> sending it back to testanchor.stellar.org
+    session token for GCJ4M2NQHQPLWT3QXS6BTUF3SYPJVCL54TSJDMWXUYMQYQ5A2WPMJYO6, issued by https://testanchor.stellar.org/auth
+```
+
+Reproduce it with [`scripts/sep10-demo.sh`](https://github.com/Use-Tessera/tessera-coordinator/blob/main/scripts/sep10-demo.sh).
+
 ## Why not Stellar's native multisig?
 
 Stellar accounts already support several weighted signers with thresholds.
@@ -132,6 +150,30 @@ client_ca = "coordinator-ca.crt"
 
 The policy format is documented in [`examples/policy.toml`](examples/policy.toml).
 
+### Log in to anchors and wallets (SEP-10)
+
+Anchors (SEP-6, SEP-24, SEP-31), and any service using Stellar web
+authentication, sign users in with a [SEP-10](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0010.md)
+challenge. List the servers the group may log in to, by the `SIGNING_KEY` in
+their `stellar.toml`:
+
+```toml
+[[sep10]]
+home_domain = "testanchor.stellar.org"
+signing_key = "GCHLHDBOKG2JWMJQBTLSL5XG6NO7ESXI2TAQKZXCXWXB5WI2X6W233PR"
+```
+
+Then pass the challenge to the coordinator's `/v1/sign` with `submit: false`
+and post the signed envelope back to the server. Signers recognise a challenge
+by its sequence number 0, which can never execute on chain, and sign it only
+when it passes the checks SEP-10 asks of a client:
+- it comes from a listed server and carries that server's valid signature;
+- it names that server's home domain and expires;
+- it contains only `manage_data`, and only its first operation acts for the group.
+
+Anything else with sequence 0 is refused, and so is every challenge when
+`[[sep10]]` is absent.
+
 ## Key generation without a dealer
 
 For real funds, generate the key so that it never exists in one place. Each
@@ -203,6 +245,7 @@ as well as its token; and the code has not been audited.
    untrusted relay, and proactive share refresh: done.
 4. **Richer signing.** Soroban authorization entries (address credentials)
    and SEP-41 `transfer` limits: done.
+   SEP-10 login challenges, checked against an allowlist of servers: done.
 5. **Hardening.** Mutual TLS between coordinator and signers: done. Next,
    HSM/enclave-backed share storage, and an external audit.
 

@@ -3,9 +3,12 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use stellar_xdr::{PublicKey, TransactionEnvelope};
 use thiserror::Error;
 
 use crate::intent::{AuthCall, AuthIntent, Intent, OpKind};
+use crate::sep10;
 
 /// Operation names a policy may allow.
 pub const OPERATIONS: &[&str] = &[
@@ -64,6 +67,17 @@ struct File {
     tokens: Vec<TokenRule>,
     #[serde(default)]
     auth: Option<AuthRule>,
+    #[serde(default, rename = "sep10")]
+    sep10: Vec<Sep10Rule>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sep10Rule {
+    home_domain: String,
+    signing_key: String,
+    #[serde(default)]
+    web_auth_domain: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -152,6 +166,7 @@ pub struct Policy {
     destinations: Option<Vec<String>>,
     contracts: BTreeMap<String, Vec<String>>,
     auth_max_ledgers: Option<u32>,
+    sep10: Vec<sep10::Server>,
 }
 
 /// The result of judging an intent.
@@ -266,7 +281,26 @@ impl Policy {
                 fns.push("transfer".into());
             }
         }
+        let mut sep10 = Vec::new();
+        for s in f.sep10 {
+            let domain = s.home_domain.trim();
+            if domain.is_empty() || domain.contains(char::is_whitespace) || domain.contains('/') {
+                return Err(PolicyError(format!("sep10: bad home_domain {:?}", s.home_domain)));
+            }
+            if s.signing_key.parse::<PublicKey>().is_err() {
+                return Err(PolicyError(format!("sep10 {domain}: signing_key must be a G… account")));
+            }
+            if sep10.iter().any(|x: &sep10::Server| x.home_domain == domain) {
+                return Err(PolicyError(format!("sep10 {domain} listed twice")));
+            }
+            sep10.push(sep10::Server {
+                home_domain: domain.to_owned(),
+                signing_key: s.signing_key,
+                web_auth_domain: s.web_auth_domain,
+            });
+        }
         Ok(Self {
+            sep10,
             network: f.network,
             max_fee: f.max_fee,
             max_validity: f.max_validity,
@@ -384,6 +418,47 @@ impl Policy {
                 }
             }
         }
+    }
+
+    /// The network id (SHA-256 of the passphrase) this policy signs for.
+    /// Accepts the same names as the signer: `public`/`mainnet`, `testnet`,
+    /// or a literal passphrase.
+    pub fn network_id(&self) -> [u8; 32] {
+        let passphrase = match self.network.as_str() {
+            "public" | "mainnet" => "Public Global Stellar Network ; September 2015",
+            "testnet" => "Test SDF Network ; September 2015",
+            other => other,
+        };
+        Sha256::digest(passphrase.as_bytes()).into()
+    }
+
+    /// Judges a whole envelope for the group account `account` at unix time `now`.
+    ///
+    /// This is what signers call. A v1 transaction with sequence number 0 can
+    /// never execute on chain, so it can only be a SEP-10 login challenge: it is
+    /// signed only if the policy lists its server under `[[sep10]]` and it
+    /// passes every client-side check SEP-10 requires, including the server's
+    /// own signature. Everything else is judged by [`Policy::evaluate`].
+    pub fn evaluate_envelope(
+        &self,
+        env: &TransactionEnvelope,
+        account: &str,
+        now: u64,
+        spent: impl Fn(&str, u64) -> i128,
+    ) -> Decision {
+        if sep10::is_challenge(env) {
+            let violations = match env.hash(self.network_id()) {
+                Ok(hash) => sep10::check(&self.sep10, env, &hash, account, now),
+                Err(e) => vec![format!("cannot hash the challenge: {e}")],
+            };
+            return Decision { violations, spend: BTreeMap::new() };
+        }
+        self.evaluate(&Intent::from_envelope(env), account, now, spent)
+    }
+
+    /// True when `env` is a SEP-10 challenge (a v1 transaction with sequence 0).
+    pub fn is_sep10_challenge(env: &TransactionEnvelope) -> bool {
+        sep10::is_challenge(env)
     }
 
     /// Judges `intent` for the group account `account` at unix time `now`.

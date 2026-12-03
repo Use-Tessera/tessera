@@ -46,7 +46,10 @@ function run() {
     ? `<p class="verdict bad"><span class="mark" aria-hidden="true">✕</span>Signers would refuse</p>${note}
        <ul class="reasons">${r.violations.map((v) => `<li>${esc(v)}</li>`).join("")}</ul>`
     : `<p class="verdict"><span class="mark" aria-hidden="true">✓</span>Signers would sign</p>${note}`;
-  html += r.kind === "transaction" ? describeTx(r.intent) : describeAuth(r.intent);
+  if (r.kind === "sep10") {
+    html += `<p class="muted">This is a SEP-10 login challenge: sequence number 0, so it can never execute on chain. Signing it logs the group in to the server that issued it. Signers answer only servers listed under <code>[[sep10]]</code>.</p>`;
+  }
+  html += r.kind === "authorization" ? describeAuth(r.intent) : describeTx(r.intent);
   if (r.spend.length) {
     html += `<h3>Counts toward limits</h3><dl class="facts">${r.spend.map((s) => `<dt>${esc(s.asset)}</dt><dd>${esc(s.amount)}</dd>`).join("")}</dl>`;
   }

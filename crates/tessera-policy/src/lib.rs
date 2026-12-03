@@ -19,6 +19,7 @@
 
 mod intent;
 mod policy;
+mod sep10;
 
 pub use intent::{AuthCall, AuthIntent, Intent, Op, OpKind, TokenTransfer};
 pub use policy::{

@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- SEP-10 web authentication. A `[[sep10]]` policy entry (`home_domain`,
+  `signing_key`, optional `web_auth_domain`) lets the group log in to that
+  server. Signers recognise a challenge by its sequence number 0, which can
+  never execute on chain. They sign it only after every client-side SEP-10
+  check: the listed server's own signature, its home domain, time bounds,
+  `manage_data` only, and the group acting in the first operation alone.
+  `Policy::evaluate_envelope` is the new entry point; the signer, `tessera
+  check` and the browser policy checker use it.
+
+### Fixed
+
+- The README listed SEP-10 among the places a Tessera key works, but signers
+  refused every challenge, because its source is the server's account. They now
+  sign challenges from servers the policy lists.
+
 ## [0.2.0] - 2026-10-27
 
 ### Added
