@@ -1,3 +1,5 @@
 target/
 site/pkg/
 site/policy.toml
+__pycache__/
+*.pyc
