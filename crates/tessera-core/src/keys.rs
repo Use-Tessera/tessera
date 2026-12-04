@@ -190,7 +190,7 @@ impl Sealed {
         getrandom::fill(&mut nonce).map_err(|_| Error::Randomness)?;
         let key = derive_key(passphrase, &salt, kdf)?;
         let ciphertext = XChaCha20Poly1305::new((&*key).into())
-            .encrypt(XNonce::from_slice(&nonce), Payload { msg: plaintext, aad })
+            .encrypt(&XNonce::from(nonce), Payload { msg: plaintext, aad })
             .map_err(|_| Error::Decrypt)?;
         Ok(Self { kdf, salt: hex::encode(salt), nonce: hex::encode(nonce), ciphertext: hex::encode(ciphertext) })
     }
@@ -204,10 +204,11 @@ impl Sealed {
             return Err(Error::malformed("nonce", "expected 24 bytes"));
         }
         let ciphertext = hx("ciphertext", &self.ciphertext)?;
+        let nonce = XNonce::try_from(nonce.as_slice()).map_err(|_| Error::malformed("nonce", "expected 24 bytes"))?;
         let key = derive_key(passphrase, &salt, self.kdf)?;
         Ok(Zeroizing::new(
             XChaCha20Poly1305::new((&*key).into())
-                .decrypt(XNonce::from_slice(&nonce), Payload { msg: &ciphertext, aad })
+                .decrypt(&nonce, Payload { msg: &ciphertext, aad })
                 .map_err(|_| Error::Decrypt)?,
         ))
     }

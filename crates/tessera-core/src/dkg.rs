@@ -182,7 +182,7 @@ pub fn exchange(state: Round1State, round1: &[Round1Message]) -> Result<(Round2S
         getrandom::fill(&mut nonce).map_err(|_| Error::Randomness)?;
         let plaintext = Zeroizing::new(package.serialize()?);
         let ciphertext = XChaCha20Poly1305::new((&*key).into())
-            .encrypt(XNonce::from_slice(&nonce), Payload { msg: &plaintext, aad: &route(me, to) })
+            .encrypt(&XNonce::from(nonce), Payload { msg: &plaintext, aad: &route(me, to) })
             .map_err(|_| Error::Dkg("encryption failed".into()))?;
         messages.push(Round2Message {
             format: ROUND2_FORMAT.into(),
@@ -216,9 +216,11 @@ pub fn finish(state: Round2State, round2: &[Round2Message]) -> Result<KeyShare, 
             return Err(Error::malformed("round-2 nonce", "expected 24 bytes"));
         }
         let ciphertext = hex::decode(&m.ciphertext).map_err(|e| Error::malformed("round-2 ciphertext", e))?;
+        let nonce =
+            XNonce::try_from(nonce.as_slice()).map_err(|_| Error::malformed("round-2 nonce", "expected 24 bytes"))?;
         let plaintext = Zeroizing::new(
             XChaCha20Poly1305::new((&*key).into())
-                .decrypt(XNonce::from_slice(&nonce), Payload { msg: &ciphertext, aad: &route(from, me) })
+                .decrypt(&nonce, Payload { msg: &ciphertext, aad: &route(from, me) })
                 .map_err(|_| Error::Dkg(format!("round-2 message from {} does not decrypt", m.from)))?,
         );
         if packages.insert(from, round2::Package::deserialize(&plaintext)?).is_some() {
