@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-04
+
 ### Added
 
 - SEP-10 web authentication. A `[[sep10]]` policy entry (`home_domain`,
@@ -22,6 +24,20 @@ All notable changes to this project are documented here. The format follows
 - The README listed SEP-10 among the places a Tessera key works, but signers
   refused every challenge, because its source is the server's account. They now
   sign challenges from servers the policy lists.
+
+### Security
+
+- Distributed key generation's X25519 key exchange moved to `x25519-dalek` 3,
+  on the fixed `curve25519-dalek` 5.1.0 (RUSTSEC-2026-0620, wrong results from
+  the AVX-512 backend). `frost-ed25519` 3.0.0 still pins `curve25519-dalek`
+  4.1.3, whose AVX-512 backend is nightly-only and never built here; `deny.toml`
+  records why and when to drop the exception. Existing shares and DKG
+  transcripts are unaffected: X25519 keys keep their 32-byte encoding.
+
+### Changed
+
+- Dependency updates, including `rcgen` 0.14 for the mutual-TLS test
+  certificates and `wasm-bindgen` for the browser policy checker.
 
 ## [0.2.0] - 2026-10-27
 
@@ -85,7 +101,8 @@ All notable changes to this project are documented here. The format follows
 - Container image for the signer, and release binaries for Linux, macOS and
   Windows.
 
-[Unreleased]: https://github.com/Use-Tessera/tessera/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Use-Tessera/tessera/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Use-Tessera/tessera/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Use-Tessera/tessera/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/Use-Tessera/tessera/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/Use-Tessera/tessera/releases/tag/v0.1.0
