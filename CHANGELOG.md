@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Share files and DKG round-2 packages are sealed with `argon2` 0.6 and
+  `chacha20poly1305` 0.11, and randomness comes from `getrandom` 0.4. The
+  formats and parameters are unchanged: share files written by earlier releases
+  open as before, which `tests/share_compat.rs` checks against shares sealed by
+  v0.2.0.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added
