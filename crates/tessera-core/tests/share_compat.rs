@@ -1,6 +1,7 @@
 //! Share files sealed by an earlier release must still open.
 //!
-//! `fixtures/shares-v0.2` was written by `tessera keygen` from v0.2.0 (argon2
+//! `fixtures/shares-v0.2` (`sealed-v0.2-N.json`, named so the hygiene check
+//! never mistakes them for real shares) was written by `tessera keygen` from v0.2.0 (argon2
 //! 0.5, chacha20poly1305 0.10), with the production KDF settings. Upgrading the
 //! crates that seal shares must never strand an operator's existing files.
 
@@ -13,7 +14,7 @@ use tessera_core::signing;
 const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/shares-v0.2");
 
 fn file(i: usize) -> ShareFile {
-    ShareFile::from_json(&std::fs::read_to_string(format!("{DIR}/share-{i}.json")).unwrap()).unwrap()
+    ShareFile::from_json(&std::fs::read_to_string(format!("{DIR}/sealed-v0.2-{i}.json")).unwrap()).unwrap()
 }
 
 fn account() -> String {
